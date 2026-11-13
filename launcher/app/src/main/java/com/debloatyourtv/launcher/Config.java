@@ -46,6 +46,8 @@ final class Config {
     static final String CLOCK_FORMAT_KEY = "clock_format";
     static final String GREETING_NAME_KEY = "greeting_name";
     static final String CRICKET_PILL_KEY = "cricket_pill_enabled";
+    static final String SKY_AMB_KEY = "sky_ambiance_mode";
+
     /**
      * Counts the changes made in Launcher settings. Home remembers the count it was built with and rebuilds on
      * resume when it differs, however the settings were left (see MainActivity#onResume).
@@ -692,6 +694,14 @@ final class Config {
         greetingName = choices.getString(GREETING_NAME_KEY, greetingName);
         if (!choices.getBoolean(CRICKET_PILL_KEY, true)) {
             gameDay = "";
+        }
+        int skyMode = choices.getInt(SKY_AMB_KEY, 1); // 0=Off, 1=Subtle (40%), 2=Rich (70%)
+        if (skyMode == 0) {
+            skyIntensity = 0;
+        } else if (skyMode == 1) {
+            skyIntensity = 40;
+        } else if (skyMode == 2) {
+            skyIntensity = 70;
         }
         String wallpaperOrder = json == null ? WallpaperRotation.ORDER_SHUFFLE
                 : string(json, "wallpaper_order", WallpaperRotation.ORDER_SHUFFLE);

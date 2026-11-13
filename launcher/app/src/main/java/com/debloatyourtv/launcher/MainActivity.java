@@ -218,7 +218,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean shamsi;
     /** greeting_name: said after the greeting, which is shown in capitals. */
     private String greetingName = "";
-    private int activeTab = 0; // 0 = Home, 1 = Settings
+    private int activeTab = 0;
+    private long lastBackPress = 0L; // 0 = Home, 1 = Settings
     private TextView tabHome, tabSettings;
     private View containerSettings;
     /** Optional time-of-day backdrop (config.xml, sky_intensity); 0 keeps it hidden. */
@@ -1742,6 +1743,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        if (activeTab == 0) {
+            long now = SystemClock.elapsedRealtime();
+            if (now - lastBackPress < 700) {
+                lastBackPress = 0;
+                showQuickSwitcher();
+                return;
+            }
+            lastBackPress = now;
+        }
         // Home screen: Back goes nowhere, unless back_opens_clock is on.
         if (backOpensClock) startActivity(new Intent(this, ClockActivity.class));
     }
@@ -3897,9 +3907,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             toggleReorder();
         });
 
-        // 7. Appearance Card
-        setupSettingsCard(R.id.cardAppearance, R.drawable.ic_home_settings_pill, "Launcher Appearance", "Columns, glass transparency, wallpapers", () -> {
-            startActivityForResult(new Intent(this, LauncherSettingsActivity.class), LAUNCHER_SETTINGS_REQUEST);
+        // 7. Ambiance & Sky Card
+        setupSettingsCard(R.id.cardAppearance, R.drawable.ic_home_settings_pill, "Ambiance & Sky", "Daylight horizon & ambient glass atmosphere", () -> {
+            showAmbianceDialog();
         });
 
         // 8. System Settings Card
@@ -3947,7 +3957,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         updateCardStatus(R.id.cardInputs, "HDMI / AV");
         updateCardStatus(R.id.cardBluetooth, "Bluetooth");
         updateCardStatus(R.id.cardReorder, "Slide dock");
-        updateCardStatus(R.id.cardAppearance, COLUMNS + " cols");
+                int skyMode = sp.getInt(Config.SKY_AMB_KEY, 1);
+        String skyStatus = skyMode == 0 ? "Off" : (skyMode == 1 ? "Subtle 40%" : "Vibrant 70%");
+        updateCardStatus(R.id.cardAppearance, skyStatus);
         updateCardStatus(R.id.cardSystemSettings, "Android TV");
         updateCardStatus(R.id.cardPower, "Power");
     }
@@ -4003,6 +4015,80 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** A tile configured with launch_actions "input:<id>" (config.xml): switch to that TV input directly,
      *  the same path the Inputs menu's own rows use, instead of opening the input's owning app normally. */
+    private void showAmbianceDialog() {
+        SharedPreferences sp = getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
+        int current = sp.getInt(Config.SKY_AMB_KEY, 1);
+        String[] options = {"Off (Pure Dark Glass)", "Subtle Horizon Glow (40%)", "Vibrant Twilight (70%)"};
+
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Ambiance & Daylight Sky")
+                .setSingleChoiceItems(options, current, (dialog, which) -> {
+                    sp.edit().putInt(Config.SKY_AMB_KEY, which).apply();
+                    if (sky != null) {
+                        int intensity = which == 0 ? 0 : (which == 1 ? 40 : 70);
+                        sky.setIntensity(intensity);
+                    }
+                    refreshSettingsHubStatuses();
+                    dialog.dismiss();
+                    Toast.makeText(this, "Ambiance set to: " + options[which], Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private void showQuickSwitcher() {
+        List<String> recents = RecentAppsManager.getRecentPackages(this);
+        if (recents.isEmpty()) {
+            Toast.makeText(this, R.string.no_recent_apps, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (openPopup != null) openPopup.dismiss();
+
+        View popupView = getLayoutInflater().inflate(R.layout.popup_recents, null);
+        LinearLayout rows = popupView.findViewById(R.id.recentsRows);
+
+        final PopupWindow popup = glassPopup(popupView, (int) (320 * density));
+        openPopup = popup;
+
+        PackageManager pm = getPackageManager();
+        for (String pkg : recents) {
+            try {
+                ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
+                CharSequence label = pm.getApplicationLabel(ai);
+                Drawable icon = pm.getApplicationIcon(ai);
+
+                View row = getLayoutInflater().inflate(R.layout.item_input, rows, false);
+                ImageView imgIcon = row.findViewById(R.id.icon);
+                TextView txtTitle = row.findViewById(R.id.title);
+                View dot = row.findViewById(R.id.dot);
+                TextView txtStatus = row.findViewById(R.id.status);
+
+                imgIcon.setImageDrawable(icon);
+                imgIcon.clearColorFilter();
+                txtTitle.setText(label);
+                dot.setVisibility(View.GONE);
+                txtStatus.setText("Open");
+
+                row.setOnClickListener(v -> {
+                    popup.dismiss();
+                    Intent launch = pm.getLeanbackLaunchIntentForPackage(pkg);
+                    if (launch == null) launch = pm.getLaunchIntentForPackage(pkg);
+                    if (launch != null) {
+                        open(launch);
+                        RecentAppsManager.recordLaunch(this, pkg);
+                    }
+                });
+
+                rows.addView(row);
+            } catch (Exception ignored) {
+            }
+        }
+
+        popup.setOnDismissListener(() -> openPopup = null);
+        popup.showAtLocation(findViewById(android.R.id.content), Gravity.CENTER, 0, 0);
+    }
+
     @Override
     public void onOpenInput(String inputId) {
         openInput(inputId);

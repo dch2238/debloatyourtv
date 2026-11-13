@@ -169,4 +169,11 @@
     <string name="timer_60m">1 hour daily</string>
     <string name="timer_120m">2 hours daily</string>
     <string name="timer_off">No time limit</string>
+    <string name="ambiance_sky_title">Ambiance &amp; Sky</string>
+    <string name="ambiance_sky_desc">Living room daylight horizon and ambient atmosphere</string>
+    <string name="ambiance_mode_off">Off (Pure Dark)</string>
+    <string name="ambiance_mode_subtle">Subtle Horizon (40%)</string>
+    <string name="ambiance_mode_rich">Vibrant Twilight (70%)</string>
+    <string name="quick_switcher_title">Continue Watching</string>
+    <string name="no_recent_apps">No recently opened apps yet</string>
 </resources>
