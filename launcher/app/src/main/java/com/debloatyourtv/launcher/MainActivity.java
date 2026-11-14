@@ -58,6 +58,10 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
+import android.widget.Button;
+import android.app.AlertDialog;
 import android.view.SoundEffectConstants;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
@@ -466,6 +470,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         density = getResources().getDisplayMetrics().density;
+        applySavedTileSize();
         // config.xml, overlaid by config.json from a pushed theme (see Config and tools/theme.sh).
         Config cfg = Config.load(this);
         homeAppKeys = RemoteKeys.parseAppKeys(cfg.appKeys);
@@ -3909,6 +3914,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         setupLeftMenuItem(R.id.menuHomeName, R.drawable.ic_home, "Home Name", "name");
         setupLeftMenuItem(R.id.menuCricket, R.drawable.ic_control_center, "Live Cricket", "cricket");
         setupLeftMenuItem(R.id.menuReorder, R.drawable.ic_swap_vert, "Reorder Apps", "reorder");
+        setupLeftMenuItem(R.id.menuTileSize, R.drawable.ic_apps, "App Tile Size", "tilesize");
 
         setupLeftMenuItem(R.id.menuInputs, R.drawable.ic_input, "Video Inputs", "inputs");
         setupLeftMenuItem(R.id.menuNetwork, R.drawable.ic_wifi, "Network & Wi-Fi", "network");
@@ -4032,6 +4038,25 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                         });
                 break;
 
+            case "tilesize":
+                if (titleView != null) titleView.setText("App Tile Sizing");
+                if (subView != null) subView.setText("Adjust home dock card dimensions to fit your living room display size.");
+                String currSize = sp.getString(Config.APP_TILE_SIZE_KEY, "standard");
+
+                addSubOptionRow(subList, "Compact (138 × 78 dp)", "Sleek, minimalist proportions leaving maximum room for ambiance",
+                        "compact".equals(currSize) ? "✓ Active" : "Select", () -> {
+                            setTileSizeChoice("compact");
+                        });
+                addSubOptionRow(subList, "Standard (154 × 86 dp)", "Default balanced Apple TV-style card dock sizing",
+                        "standard".equals(currSize) ? "✓ Active" : "Select", () -> {
+                            setTileSizeChoice("standard");
+                        });
+                addSubOptionRow(subList, "Comfortable (180 × 101 dp)", "Classic large banner dimensions for large living room viewing",
+                        "comfortable".equals(currSize) ? "✓ Active" : "Select", () -> {
+                            setTileSizeChoice("comfortable");
+                        });
+                break;
+
             case "inputs":
                 if (titleView != null) titleView.setText("Video Inputs");
                 if (subView != null) subView.setText("Switch directly to connected game consoles, set-top boxes, and HDMI ports.");
@@ -4110,6 +4135,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             case "name": return findViewById(R.id.menuHomeName);
             case "cricket": return findViewById(R.id.menuCricket);
             case "reorder": return findViewById(R.id.menuReorder);
+            case "tilesize": return findViewById(R.id.menuTileSize);
             case "inputs": return findViewById(R.id.menuInputs);
             case "network": return findViewById(R.id.menuNetwork);
             case "bluetooth": return findViewById(R.id.menuBluetooth);
@@ -4121,7 +4147,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private void highlightLeftMenu(String key) {
         int[] all = {
-            R.id.menuAmbiance, R.id.menuHomeName, R.id.menuCricket, R.id.menuReorder,
+            R.id.menuAmbiance, R.id.menuHomeName, R.id.menuCricket, R.id.menuReorder, R.id.menuTileSize,
             R.id.menuInputs, R.id.menuNetwork, R.id.menuBluetooth, R.id.menuSystemSettings, R.id.menuPower
         };
         View active = findLeftMenuRow(key);
@@ -4145,6 +4171,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         updateMenuItemBadge(R.id.menuCricket, cricketOn ? "Active" : "Off");
 
         updateMenuItemBadge(R.id.menuReorder, "Dock");
+
+        String currentSize = sp.getString(Config.APP_TILE_SIZE_KEY, "standard");
+        String sizeBadge = "standard".equals(currentSize) ? "Standard" : ("compact".equals(currentSize) ? "Compact" : "Large");
+        updateMenuItemBadge(R.id.menuTileSize, sizeBadge);
+
         updateMenuItemBadge(R.id.menuInputs, "HDMI / AV");
 
         CharSequence net = wifiIconOnly ? btnWifi.getContentDescription() : btnWifi.getText();
@@ -4177,31 +4208,93 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         Toast.makeText(this, "Cricket pill " + (newState ? "enabled" : "disabled"), Toast.LENGTH_SHORT).show();
     }
 
+    private void applySavedTileSize() {
+        SharedPreferences sp = getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
+        String size = sp.getString(Config.APP_TILE_SIZE_KEY, "standard");
+        applyTileSizeDimensions(size);
+    }
+
+    private void applyTileSizeDimensions(String size) {
+        if ("compact".equals(size)) {
+            AppAdapter.setDesignTileSize(138f, 78f);
+        } else if ("comfortable".equals(size)) {
+            AppAdapter.setDesignTileSize(180f, 101f);
+        } else {
+            // standard
+            AppAdapter.setDesignTileSize(154f, 86f);
+        }
+    }
+
+    private void setTileSizeChoice(String choice) {
+        SharedPreferences sp = getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
+        sp.edit().putString(Config.APP_TILE_SIZE_KEY, choice).apply();
+        applyTileSizeDimensions(choice);
+        refreshSettingsHubStatuses();
+        selectSettingsCategory("tilesize");
+        reloadApps(false);
+        Toast.makeText(this, "Tile size set to " + choice, Toast.LENGTH_SHORT).show();
+    }
+
     private void showNameInputDialog() {
         SharedPreferences sp = getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
         String current = sp.getString(Config.GREETING_NAME_KEY, greetingName.isEmpty() ? "" : greetingName);
 
-        android.widget.EditText input = new android.widget.EditText(this);
-        input.setText(current);
-        input.setSingleLine(true);
-        input.setTextColor(0xFFFFFFFF);
-        input.setPadding(32, 24, 32, 24);
+        View dialogView = getLayoutInflater().inflate(R.layout.dialog_edit_name, null);
+        EditText input = dialogView.findViewById(R.id.inputName);
+        Button btnSave = dialogView.findViewById(R.id.btnSave);
+        Button btnCancel = dialogView.findViewById(R.id.btnCancel);
 
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("Personalize Home Name")
-                .setMessage("Enter the name to be greeted on the home screen:")
-                .setView(input)
-                .setPositiveButton("Save", (d, w) -> {
-                    String name = input.getText().toString().trim();
-                    if (name.isEmpty()) name = "";
-                    sp.edit().putString(Config.GREETING_NAME_KEY, name).apply();
-                    greetingName = name;
-                    updateGreeting();
-                    refreshSettingsHubStatuses();
-                    Toast.makeText(this, "Greeting updated: " + name, Toast.LENGTH_SHORT).show();
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+        if (input != null) {
+            input.setText(current);
+            input.setSelection(current.length());
+        }
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setView(dialogView)
+                .create();
+
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            dialog.getWindow().setDimAmount(0.65f);
+        }
+
+        Runnable saveAction = () -> {
+            String name = input != null ? input.getText().toString().trim() : "";
+            sp.edit().putString(Config.GREETING_NAME_KEY, name).apply();
+            greetingName = name;
+            updateGreeting();
+            refreshSettingsHubStatuses();
+            selectSettingsCategory("name");
+            dialog.dismiss();
+            Toast.makeText(this, name.isEmpty() ? "Greeting reset to default" : "Greeting updated: " + name, Toast.LENGTH_SHORT).show();
+        };
+
+        if (btnSave != null) btnSave.setOnClickListener(v -> saveAction.run());
+        if (btnCancel != null) btnCancel.setOnClickListener(v -> dialog.dismiss());
+
+        if (input != null) {
+            input.setOnEditorActionListener((v, actionId, event) -> {
+                if (actionId == EditorInfo.IME_ACTION_DONE ||
+                        (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER && event.getAction() == KeyEvent.ACTION_DOWN)) {
+                    saveAction.run();
+                    return true;
+                }
+                return false;
+            });
+            input.setOnKeyListener((v, keyCode, event) -> {
+                if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    if (btnSave != null) {
+                        btnSave.requestFocus();
+                        return true;
+                    }
+                }
+                return false;
+            });
+        }
+
+        dialog.show();
+        if (input != null) input.requestFocus();
     }
 
     /** A tile configured with launch_actions "input:<id>" (config.xml): switch to that TV input directly,

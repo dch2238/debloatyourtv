@@ -56,6 +56,11 @@
                 android:id="@+id/menuReorder"
                 layout="@layout/item_settings_menu_row" />
 
+            <!-- 5. App Tile Size -->
+            <include
+                android:id="@+id/menuTileSize"
+                layout="@layout/item_settings_menu_row" />
+
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

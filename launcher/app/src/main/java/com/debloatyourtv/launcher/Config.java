@@ -47,6 +47,7 @@ final class Config {
     static final String GREETING_NAME_KEY = "greeting_name";
     static final String CRICKET_PILL_KEY = "cricket_pill_enabled";
     static final String SKY_AMB_KEY = "sky_ambiance_mode";
+    static final String APP_TILE_SIZE_KEY = "app_tile_size";
 
     /**
      * Counts the changes made in Launcher settings. Home remembers the count it was built with and rebuilds on
