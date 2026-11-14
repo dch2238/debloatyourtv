@@ -59,6 +59,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.Button;
 import android.app.AlertDialog;
@@ -4259,6 +4260,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
 
         Runnable saveAction = () -> {
+            if (input != null) {
+                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (imm != null) imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
+            }
             String name = input != null ? input.getText().toString().trim() : "";
             sp.edit().putString(Config.GREETING_NAME_KEY, name).apply();
             greetingName = name;
