@@ -1743,6 +1743,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        if (activeTab != 0) {
+            switchTab(0);
+            return;
+        }
         if (activeTab == 0) {
             long now = SystemClock.elapsedRealtime();
             if (now - lastBackPress < 700) {
@@ -3829,9 +3833,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
             if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
                 if (containerSettings != null && containerSettings.getVisibility() == View.VISIBLE) {
-                    View firstCard = findViewById(R.id.cardHomeName);
-                    if (firstCard != null) {
-                        firstCard.requestFocus();
+                    View firstItem = findViewById(R.id.menuAmbiance);
+                    if (firstItem != null) {
+                        firstItem.requestFocus();
                         return true;
                     }
                 }
@@ -3842,6 +3846,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         initSettingsHubCards();
     }
 
+    private String selectedSettingsCategory = "ambiance";
+
     private void switchTab(int tabIndex) {
         if (tabIndex == activeTab) return;
         activeTab = tabIndex;
@@ -3850,10 +3856,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         tabSettings.setSelected(activeTab == 1);
 
         if (activeTab == 0) {
-            // Home View
-            if (containerSettings != null) containerSettings.setVisibility(View.GONE);
+            // Smoothly crossfade from Settings to Home
+            if (containerSettings != null) {
+                containerSettings.animate().alpha(0f).translationY(12f).setDuration(140).withEndAction(() -> {
+                    containerSettings.setVisibility(View.GONE);
+                }).start();
+            }
             grid.setVisibility(View.VISIBLE);
-            if (hero != null) hero.setVisibility(View.VISIBLE);
+            grid.setAlpha(0f);
+            grid.setTranslationY(-10f);
+            grid.animate().alpha(1f).translationY(0f).setDuration(150).start();
+
+            if (hero != null) {
+                hero.setVisibility(View.VISIBLE);
+                hero.setAlpha(0f);
+                hero.animate().alpha(1f).setDuration(150).start();
+            }
             if (heroArt != null && cinematic) heroArt.setVisibility(View.VISIBLE);
             if (heroMeta != null) heroMeta.setVisibility(View.VISIBLE);
             boolean cricketEnabled = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE)
@@ -3863,114 +3881,287 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
             focusTile(singleRow ? lastFocused : lastFocused % COLUMNS);
         } else {
-            // Settings View
+            // Smoothly crossfade from Home to Settings View
             hideGlass();
-            if (hero != null) hero.setVisibility(View.GONE);
+            if (hero != null) hero.animate().alpha(0f).setDuration(100).withEndAction(() -> hero.setVisibility(View.GONE)).start();
             if (heroArt != null) heroArt.setVisibility(View.GONE);
             if (heroMeta != null) heroMeta.setVisibility(View.GONE);
             if (racePanel != null) racePanel.setVisibility(View.GONE);
-            grid.setVisibility(View.GONE);
-            if (containerSettings != null) {
-                containerSettings.setVisibility(View.VISIBLE);
-                containerSettings.setAlpha(0f);
-                containerSettings.animate().alpha(1f).setDuration(160).start();
-                refreshSettingsHubStatuses();
-                View firstCard = findViewById(R.id.cardHomeName);
-                if (firstCard != null) firstCard.requestFocus();
-            }
+
+            grid.animate().alpha(0f).translationY(10f).setDuration(120).withEndAction(() -> {
+                grid.setVisibility(View.GONE);
+                if (containerSettings != null) {
+                    containerSettings.setVisibility(View.VISIBLE);
+                    containerSettings.setAlpha(0f);
+                    containerSettings.setTranslationY(-10f);
+                    containerSettings.animate().alpha(1f).translationY(0f).setDuration(150).start();
+                    refreshSettingsHubStatuses();
+                    selectSettingsCategory(selectedSettingsCategory);
+                    View firstItem = findViewById(R.id.menuAmbiance);
+                    if (firstItem != null) firstItem.requestFocus();
+                }
+            }).start();
         }
     }
 
     private void initSettingsHubCards() {
-        // 1. Home Name Card
-        setupSettingsCard(R.id.cardHomeName, R.drawable.ic_home, "Home Name", "Salutation greeting name on Home", () -> showNameInputDialog());
+        setupLeftMenuItem(R.id.menuAmbiance, R.drawable.ic_home_settings_pill, "Ambiance & Sky", "ambiance");
+        setupLeftMenuItem(R.id.menuHomeName, R.drawable.ic_home, "Home Name", "name");
+        setupLeftMenuItem(R.id.menuCricket, R.drawable.ic_control_center, "Live Cricket", "cricket");
+        setupLeftMenuItem(R.id.menuReorder, R.drawable.ic_swap_vert, "Reorder Apps", "reorder");
 
-        // 2. Cricket Pill Card
-        setupSettingsCard(R.id.cardCricket, R.drawable.ic_control_center, "Live Cricket Pill", "Team India & IPL match status under clock", () -> toggleCricketPill());
-
-        // 3. Video Inputs Card
-        setupSettingsCard(R.id.cardInputs, R.drawable.ic_input, "Video Inputs", "Switch HDMI 1, HDMI 2 (eARC), HDMI 3, AV", this::showInputs);
-
-        // 4. Wi-Fi Card
-        setupSettingsCard(R.id.cardNetwork, R.drawable.ic_wifi, "Network & Wi-Fi", "Status and wireless network settings", this::openNetworkPill);
-
-        // 5. Bluetooth Card
-        setupSettingsCard(R.id.cardBluetooth, R.drawable.ic_bluetooth, "Remotes & Accessories", "Pair headphones, soundbars and controllers", () -> {
-            Intent bt = new Intent("com.google.android.intent.action.CONNECT_INPUT");
-            if (getPackageManager().resolveActivity(bt, 0) != null) open(bt);
-            else open(systemIntent(Settings.ACTION_SETTINGS));
-        });
-
-        // 6. Reorder Apps Card
-        setupSettingsCard(R.id.cardReorder, R.drawable.ic_swap_vert, "Reorder Apps", "Slide apps smoothly across the dock", () -> {
-            switchTab(0);
-            toggleReorder();
-        });
-
-        // 7. Ambiance & Sky Card
-        setupSettingsCard(R.id.cardAppearance, R.drawable.ic_home_settings_pill, "Ambiance & Sky", "Daylight horizon & ambient glass atmosphere", () -> {
-            showAmbianceDialog();
-        });
-
-        // 8. System Settings Card
-        setupSettingsCard(R.id.cardSystemSettings, R.drawable.ic_settings, "System Settings", "Android TV native device preferences", () -> {
-            open(systemIntent(Settings.ACTION_SETTINGS));
-        });
-
-        // 9. Power Menu Card
-        setupSettingsCard(R.id.cardPower, R.drawable.ic_power, "Restart & Power", "System power menu to restart or turn off TV", () -> {
-            if (HomeKeyService.canOpenPowerMenu()) HomeKeyService.openPowerMenu();
-        });
+        setupLeftMenuItem(R.id.menuInputs, R.drawable.ic_input, "Video Inputs", "inputs");
+        setupLeftMenuItem(R.id.menuNetwork, R.drawable.ic_wifi, "Network & Wi-Fi", "network");
+        setupLeftMenuItem(R.id.menuBluetooth, R.drawable.ic_bluetooth, "Remotes & Accessories", "bluetooth");
+        setupLeftMenuItem(R.id.menuSystemSettings, R.drawable.ic_settings, "System Settings", "system");
+        setupLeftMenuItem(R.id.menuPower, R.drawable.ic_power, "Restart & Power", "power");
 
         refreshSettingsHubStatuses();
     }
 
-    private void setupSettingsCard(int cardResId, int iconRes, String title, String desc, Runnable action) {
-        View card = findViewById(cardResId);
-        if (card == null) return;
-        ImageView icon = card.findViewById(R.id.cardIcon);
-        TextView txtTitle = card.findViewById(R.id.cardTitle);
-        TextView txtDesc = card.findViewById(R.id.cardDesc);
+    private void setupLeftMenuItem(int resId, int iconRes, String title, String categoryKey) {
+        View row = findViewById(resId);
+        if (row == null) return;
+        ImageView icon = row.findViewById(R.id.menuIcon);
+        TextView txtTitle = row.findViewById(R.id.menuTitle);
 
         if (icon != null) icon.setImageResource(iconRes);
         if (txtTitle != null) txtTitle.setText(title);
-        if (txtDesc != null) txtDesc.setText(desc);
 
-        card.setOnClickListener(v -> action.run());
+        row.setOnClickListener(v -> selectSettingsCategory(categoryKey));
+        row.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus) {
+                selectSettingsCategory(categoryKey);
+            }
+        });
+        row.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                LinearLayout subList = findViewById(R.id.detailSubOptionsList);
+                if (subList != null && subList.getChildCount() > 0) {
+                    subList.getChildAt(0).requestFocus();
+                    return true;
+                }
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP && resId == R.id.menuAmbiance) {
+                if (tabSettings != null) {
+                    tabSettings.requestFocus();
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
+    private void selectSettingsCategory(String key) {
+        selectedSettingsCategory = key;
+        highlightLeftMenu(key);
+
+        TextView titleView = findViewById(R.id.detailCategoryTitle);
+        TextView subView = findViewById(R.id.detailCategorySubtitle);
+        LinearLayout subList = findViewById(R.id.detailSubOptionsList);
+        if (subList == null) return;
+        subList.removeAllViews();
+
+        SharedPreferences sp = getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
+
+        switch (key) {
+            case "ambiance":
+                if (titleView != null) titleView.setText("Ambiance & Daylight Sky");
+                if (subView != null) subView.setText("Configure real-time atmospheric lighting and background effects.");
+                int currentMode = sp.getInt(Config.SKY_AMB_KEY, 1);
+
+                addSubOptionRow(subList, "Off (Pure Dark Glass)", "Solid deep black background for OLED panels and maximum contrast",
+                        currentMode == 0 ? "✓ Active" : "Select", () -> {
+                            sp.edit().putInt(Config.SKY_AMB_KEY, 0).apply();
+                            if (sky != null) sky.setIntensity(0);
+                            refreshSettingsHubStatuses();
+                            selectSettingsCategory("ambiance");
+                        });
+                addSubOptionRow(subList, "Subtle Horizon Glow (40%)", "Soft morning dawn and evening dusk gradient moving with clock",
+                        currentMode == 1 ? "✓ Active" : "Select", () -> {
+                            sp.edit().putInt(Config.SKY_AMB_KEY, 1).apply();
+                            if (sky != null) sky.setIntensity(40);
+                            refreshSettingsHubStatuses();
+                            selectSettingsCategory("ambiance");
+                        });
+                addSubOptionRow(subList, "Vibrant Twilight (70%)", "Rich atmospheric colors for cinematic living room mood lighting",
+                        currentMode == 2 ? "✓ Active" : "Select", () -> {
+                            sp.edit().putInt(Config.SKY_AMB_KEY, 2).apply();
+                            if (sky != null) sky.setIntensity(70);
+                            refreshSettingsHubStatuses();
+                            selectSettingsCategory("ambiance");
+                        });
+                break;
+
+            case "name":
+                if (titleView != null) titleView.setText("Personalize Home Name");
+                if (subView != null) subView.setText("Customize salutation greeting appearing on the home screen.");
+                String currName = sp.getString(Config.GREETING_NAME_KEY, greetingName.isEmpty() ? "" : greetingName);
+                String displayDesc = currName.isEmpty() ? "Default: 'Good Morning / Evening'" : "Current: '" + currName + "'";
+
+                addSubOptionRow(subList, "Change Greeting Name", displayDesc, "Edit", this::showNameInputDialog);
+                if (!currName.isEmpty()) {
+                    addSubOptionRow(subList, "Clear Custom Name", "Reset salutation back to clean generic greeting", "Clear", () -> {
+                        sp.edit().putString(Config.GREETING_NAME_KEY, "").apply();
+                        greetingName = "";
+                        updateGreeting();
+                        refreshSettingsHubStatuses();
+                        selectSettingsCategory("name");
+                    });
+                }
+                break;
+
+            case "cricket":
+                if (titleView != null) titleView.setText("Live Cricket Pill");
+                if (subView != null) subView.setText("Real-time match scores and live team status under home clock.");
+                boolean cricketOn = sp.getBoolean(Config.CRICKET_PILL_KEY, true);
+
+                addSubOptionRow(subList, "Live Match Scores", "Shows Team India, IPL, and international tournament scores",
+                        cricketOn ? "✓ Enabled" : "Disabled", this::toggleCricketPill);
+                break;
+
+            case "reorder":
+                if (titleView != null) titleView.setText("Reorder Apps");
+                if (subView != null) subView.setText("Rearrange and customize favorite apps on the Apple dock.");
+
+                addSubOptionRow(subList, "Launch Reorder Mode", "Press OK to pick up an app, Left/Right to slide, OK to drop",
+                        "Start", () -> {
+                            switchTab(0);
+                            toggleReorder();
+                        });
+                break;
+
+            case "inputs":
+                if (titleView != null) titleView.setText("Video Inputs");
+                if (subView != null) subView.setText("Switch directly to connected game consoles, set-top boxes, and HDMI ports.");
+                addSubOptionRow(subList, "Open Inputs Switcher", "Browse HDMI 1, HDMI 2 (eARC), HDMI 3, and AV inputs", "Open", this::showInputs);
+                break;
+
+            case "network":
+                if (titleView != null) titleView.setText("Network & Wi-Fi");
+                if (subView != null) subView.setText("Manage wireless networks, signal quality, and TV connection.");
+                CharSequence net = wifiIconOnly ? btnWifi.getContentDescription() : btnWifi.getText();
+                String netStr = TextUtils.isEmpty(net) ? "Connected" : net.toString();
+                addSubOptionRow(subList, "Wi-Fi Settings", "Current Status: " + netStr, "Open", this::openNetworkPill);
+                break;
+
+            case "bluetooth":
+                if (titleView != null) titleView.setText("Remotes & Accessories");
+                if (subView != null) subView.setText("Pair Bluetooth remotes, gamepads, soundbars, and headphones.");
+                addSubOptionRow(subList, "Pair New Device", "Put accessory in pairing mode and connect", "Pair", () -> {
+                    Intent bt = new Intent("com.google.android.intent.action.CONNECT_INPUT");
+                    if (getPackageManager().resolveActivity(bt, 0) != null) open(bt);
+                    else open(systemIntent(Settings.ACTION_SETTINGS));
+                });
+                break;
+
+            case "system":
+                if (titleView != null) titleView.setText("Android TV Device Preferences");
+                if (subView != null) subView.setText("Access native system display, audio, storage, and developer settings.");
+                addSubOptionRow(subList, "Open Android TV Settings", "Native device settings panel", "Open", () -> {
+                    open(systemIntent(Settings.ACTION_SETTINGS));
+                });
+                break;
+
+            case "power":
+                if (titleView != null) titleView.setText("Restart & Power");
+                if (subView != null) subView.setText("Safely reboot TV or put device into deep standby.");
+                addSubOptionRow(subList, "System Power Menu", "Trigger power/restart dialog", "Open", () -> {
+                    if (HomeKeyService.canOpenPowerMenu()) HomeKeyService.openPowerMenu();
+                });
+                break;
+        }
+    }
+
+    private void addSubOptionRow(LinearLayout container, String title, String desc, String actionText, Runnable action) {
+        View row = getLayoutInflater().inflate(R.layout.item_settings_sub_option, container, false);
+        TextView txtTitle = row.findViewById(R.id.subOptionTitle);
+        TextView txtDesc = row.findViewById(R.id.subOptionDesc);
+        TextView txtAction = row.findViewById(R.id.subOptionAction);
+
+        txtTitle.setText(title);
+        txtDesc.setText(desc);
+        txtAction.setText(actionText);
+
+        row.setOnClickListener(v -> action.run());
+        row.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                View leftRow = findLeftMenuRow(selectedSettingsCategory);
+                if (leftRow != null) {
+                    leftRow.requestFocus();
+                    return true;
+                }
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+                action.run();
+                return true;
+            }
+            return false;
+        });
+
+        container.addView(row);
+    }
+
+    private View findLeftMenuRow(String key) {
+        switch (key) {
+            case "ambiance": return findViewById(R.id.menuAmbiance);
+            case "name": return findViewById(R.id.menuHomeName);
+            case "cricket": return findViewById(R.id.menuCricket);
+            case "reorder": return findViewById(R.id.menuReorder);
+            case "inputs": return findViewById(R.id.menuInputs);
+            case "network": return findViewById(R.id.menuNetwork);
+            case "bluetooth": return findViewById(R.id.menuBluetooth);
+            case "system": return findViewById(R.id.menuSystemSettings);
+            case "power": return findViewById(R.id.menuPower);
+            default: return findViewById(R.id.menuAmbiance);
+        }
+    }
+
+    private void highlightLeftMenu(String key) {
+        int[] all = {
+            R.id.menuAmbiance, R.id.menuHomeName, R.id.menuCricket, R.id.menuReorder,
+            R.id.menuInputs, R.id.menuNetwork, R.id.menuBluetooth, R.id.menuSystemSettings, R.id.menuPower
+        };
+        View active = findLeftMenuRow(key);
+        for (int id : all) {
+            View v = findViewById(id);
+            if (v != null) v.setSelected(v == active);
+        }
     }
 
     private void refreshSettingsHubStatuses() {
         SharedPreferences sp = getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
 
-        // Update Name Status
+        int skyMode = sp.getInt(Config.SKY_AMB_KEY, 1);
+        String skyStatus = skyMode == 0 ? "Off" : (skyMode == 1 ? "40%" : "70%");
+        updateMenuItemBadge(R.id.menuAmbiance, skyStatus);
+
         String currentName = sp.getString(Config.GREETING_NAME_KEY, greetingName.isEmpty() ? "" : greetingName);
-        updateCardStatus(R.id.cardHomeName, currentName);
+        updateMenuItemBadge(R.id.menuHomeName, currentName.isEmpty() ? "Default" : currentName);
 
-        // Update Cricket Status
         boolean cricketOn = sp.getBoolean(Config.CRICKET_PILL_KEY, true);
-        updateCardStatus(R.id.cardCricket, cricketOn ? "Active" : "Off");
+        updateMenuItemBadge(R.id.menuCricket, cricketOn ? "Active" : "Off");
 
-        // Update Network Status
+        updateMenuItemBadge(R.id.menuReorder, "Dock");
+        updateMenuItemBadge(R.id.menuInputs, "HDMI / AV");
+
         CharSequence net = wifiIconOnly ? btnWifi.getContentDescription() : btnWifi.getText();
-        updateCardStatus(R.id.cardNetwork, TextUtils.isEmpty(net) ? "Connected" : net.toString());
+        updateMenuItemBadge(R.id.menuNetwork, TextUtils.isEmpty(net) ? "Connected" : net.toString());
 
-        updateCardStatus(R.id.cardInputs, "HDMI / AV");
-        updateCardStatus(R.id.cardBluetooth, "Bluetooth");
-        updateCardStatus(R.id.cardReorder, "Slide dock");
-                int skyMode = sp.getInt(Config.SKY_AMB_KEY, 1);
-        String skyStatus = skyMode == 0 ? "Off" : (skyMode == 1 ? "Subtle 40%" : "Vibrant 70%");
-        updateCardStatus(R.id.cardAppearance, skyStatus);
-        updateCardStatus(R.id.cardSystemSettings, "Android TV");
-        updateCardStatus(R.id.cardPower, "Power");
+        updateMenuItemBadge(R.id.menuBluetooth, "Pair");
+        updateMenuItemBadge(R.id.menuSystemSettings, "Android TV");
+        updateMenuItemBadge(R.id.menuPower, "Menu");
     }
 
-    private void updateCardStatus(int cardResId, String status) {
-        View card = findViewById(cardResId);
-        if (card == null) return;
-        TextView txtStatus = card.findViewById(R.id.cardStatus);
-        if (txtStatus != null) {
-            txtStatus.setText(status);
-            txtStatus.setVisibility(View.VISIBLE);
+    private void updateMenuItemBadge(int rowResId, String badge) {
+        View row = findViewById(rowResId);
+        if (row == null) return;
+        TextView txtBadge = row.findViewById(R.id.menuBadge);
+        if (txtBadge != null) {
+            txtBadge.setText(badge);
+            txtBadge.setVisibility(View.VISIBLE);
         }
     }
 

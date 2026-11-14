@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>DebloatYourTV: 2-Column Split Settings UX Preview</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body {
+      background: radial-gradient(circle at 50% 20%, #1e112a 0%, #0d0914 50%, #050408 100%);
+      color: #fff;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 48px;
+    }
+    .clock-block { display: flex; flex-direction: column; }
+    .salutation { font-size: 11px; letter-spacing: 2px; color: #94a3b8; text-transform: uppercase; font-weight: 600; margin-bottom: 2px; }
+    .clock-time { font-size: 32px; font-weight: 300; letter-spacing: -1px; }
+    .date-str { font-size: 11px; letter-spacing: 1.5px; color: #94a3b8; text-transform: uppercase; margin-left: 12px; font-weight: 500; }
+
+    .nav-tabs {
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(20px);
+      border-radius: 999px;
+      padding: 4px;
+      display: flex;
+      gap: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .tab {
+      padding: 6px 20px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #94a3b8;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .tab.active {
+      background: rgba(255, 255, 255, 0.25);
+      color: #fff;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+
+    .settings-container {
+      flex: 1;
+      display: flex;
+      padding: 10px 48px 36px 48px;
+      gap: 32px;
+      animation: fadeIn 0.25s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .left-menu {
+      width: 330px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .menu-header {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: #64748b;
+      margin-bottom: 6px;
+      padding-left: 16px;
+    }
+    .menu-item {
+      padding: 13px 18px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      cursor: pointer;
+      transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .menu-item .left-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .menu-item .icon { font-size: 17px; }
+    .menu-item .badge { font-size: 11px; color: #38bdf8; font-weight: 500; }
+
+    .menu-item.active {
+      background: rgba(255, 255, 255, 0.18);
+      border: 1.5px solid rgba(255, 255, 255, 0.4);
+      color: #fff;
+      transform: scale(1.02);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    .menu-item.active .badge { color: #fff; font-weight: 600; }
+
+    .right-detail-panel {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.04);
+      backdrop-filter: blur(30px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      padding: 26px 32px;
+      display: flex;
+      flex-direction: column;
+    }
+    .detail-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+    .detail-subtitle {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-bottom: 22px;
+    }
+    .options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 420px;
+      overflow-y: auto;
+    }
+    .sub-option-row {
+      padding: 16px 20px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .sub-option-row:hover, .sub-option-row.active-focus {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.3);
+      transform: translateX(4px);
+    }
+    .sub-option-row .opt-name { font-size: 15px; font-weight: 500; color: #f1f5f9; }
+    .sub-option-row .opt-desc { font-size: 12px; color: #94a3b8; margin-top: 3px; }
+    .sub-option-row .opt-action { font-size: 13px; color: #38bdf8; font-weight: 600; }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div class="clock-block">
+      <div class="salutation">Good Morning</div>
+      <div style="display: flex; align-items: baseline;">
+        <span class="clock-time">06:45</span>
+        <span class="date-str">Saturday 14 November</span>
+      </div>
+    </div>
+
+    <div class="nav-tabs">
+      <div class="tab">🏠 Home</div>
+      <div class="tab active">⚙️ Settings</div>
+    </div>
+
+    <div style="width: 140px;"></div>
+  </div>
+
+  <div class="settings-container">
+    <div class="left-menu">
+      <div class="menu-header">Preferences</div>
+
+      <div class="menu-item active" onclick="selectCategory('ambiance', this)">
+        <div class="left-info"><span class="icon">🌌</span> Ambiance & Sky</div>
+        <div class="badge">Subtle 40%</div>
+      </div>
+
+      <div class="menu-item" onclick="selectCategory('name', this)">
+        <div class="left-info"><span class="icon">🏷️</span> Home Name</div>
+        <div class="badge">Datha</div>
+      </div>
+
+      <div class="menu-item" onclick="selectCategory('cricket', this)">
+        <div class="left-info"><span class="icon">🏏</span> Live Cricket</div>
+        <div class="badge">Active</div>
+      </div>
+
+      <div class="menu-item" onclick="selectCategory('reorder', this)">
+        <div class="left-info"><span class="icon">↕️</span> Reorder Apps</div>
+        <div class="badge">Dock</div>
+      </div>
+
+      <div class="menu-header" style="margin-top: 14px;">System & Hardware</div>
+
+      <div class="menu-item" onclick="selectCategory('inputs', this)">
+        <div class="left-info"><span class="icon">📺</span> Video Inputs</div>
+        <div class="badge">HDMI / AV</div>
+      </div>
+
+      <div class="menu-item" onclick="selectCategory('network', this)">
+        <div class="left-info"><span class="icon">📶</span> Network & Wi-Fi</div>
+        <div class="badge">Connected</div>
+      </div>
+
+      <div class="menu-item" onclick="selectCategory('bluetooth', this)">
+        <div class="left-info"><span class="icon">🎧</span> Bluetooth & Remotes</div>
+        <div class="badge">Pair</div>
+      </div>
+
+      <div class="menu-item" onclick="selectCategory('power', this)">
+        <div class="left-info"><span class="icon">⚡</span> Restart & Power</div>
+        <div class="badge">Menu</div>
+      </div>
+    </div>
+
+    <div class="right-detail-panel" id="detailPanel">
+      <div class="detail-title">Ambiance & Daylight Sky</div>
+      <div class="detail-subtitle">Configure real-time atmospheric lighting and background effects.</div>
+
+      <div class="options-list">
+        <div class="sub-option-row">
+          <div>
+            <div class="opt-name">Off (Pure Dark Glass)</div>
+            <div class="opt-desc">Solid deep black background for OLED energy saving and maximum text contrast</div>
+          </div>
+          <div class="opt-action">Select</div>
+        </div>
+
+        <div class="sub-option-row active-focus" style="border-color: #38bdf8; background: rgba(56, 189, 248, 0.08);">
+          <div>
+            <div class="opt-name">Subtle Horizon Glow (40%)</div>
+            <div class="opt-desc">Soft morning dawn and evening dusk gradient moving with the clock (Active)</div>
+          </div>
+          <div class="opt-action" style="color: #38bdf8;">✓ Active</div>
+        </div>
+
+        <div class="sub-option-row">
+          <div>
+            <div class="opt-name">Vibrant Twilight (70%)</div>
+            <div class="opt-desc">Rich atmospheric colors for cinematic living room ambiance</div>
+          </div>
+          <div class="opt-action">Select</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const data = {
+      ambiance: {
+        title: "Ambiance & Daylight Sky",
+        sub: "Configure real-time atmospheric lighting and background effects.",
+        rows: [
+          { name: "Off (Pure Dark Glass)", desc: "Solid deep black background for OLED panels", status: "Select" },
+          { name: "Subtle Horizon Glow (40%)", desc: "Soft ambient dawn/dusk gradient that follows the clock", status: "✓ Active" },
+          { name: "Vibrant Twilight (70%)", desc: "Rich atmospheric colors for living room mood lighting", status: "Select" }
+        ]
+      },
+      name: {
+        title: "Personalize Home Name",
+        sub: "Customize greeting text appearing on top of the home screen.",
+        rows: [
+          { name: "Change Greeting Name", desc: "Current: 'Datha'", status: "Edit" },
+          { name: "Clear Greeting Name", desc: "Reset to default 'Good Morning / Evening'", status: "Clear" }
+        ]
+      },
+      cricket: {
+        title: "Live Cricket Pill",
+        sub: "Real-time match scores and live team status under the home clock.",
+        rows: [
+          { name: "Toggle Live Match Score", desc: "Shows Team India, IPL and international tournament scores", status: "Enabled" }
+        ]
+      },
+      inputs: {
+        title: "Video Inputs",
+        sub: "Switch directly to connected consoles, set-top boxes, and external sources.",
+        rows: [
+          { name: "HDMI 1", desc: "Direct hardware port", status: "Switch" },
+          { name: "HDMI 2 (eARC)", desc: "Audio Return Channel to Soundbar", status: "Switch" },
+          { name: "HDMI 3", desc: "Auxiliary console input", status: "Switch" },
+          { name: "AV In", desc: "Analog composite video input", status: "Switch" }
+        ]
+      },
+      reorder: {
+        title: "Reorder Apps",
+        sub: "Rearrange apps on the dock with smooth D-pad sliding.",
+        rows: [
+          { name: "Start Dock Reorder Mode", desc: "Press OK to pick up an app, Left/Right to slide, OK to drop", status: "Launch" }
+        ]
+      },
+      network: {
+        title: "Network & Wi-Fi",
+        sub: "Manage wireless network and TV connectivity.",
+        rows: [
+          { name: "Wi-Fi Settings", desc: "Scan and connect to 2.4GHz / 5GHz wireless networks", status: "Open" },
+          { name: "IP & Connection Status", desc: "Current IP: 192.168.0.105 (Connected)", status: "View" }
+        ]
+      },
+      bluetooth: {
+        title: "Remotes & Accessories",
+        sub: "Pair Bluetooth remote controls, headphones, gamepads, and sound systems.",
+        rows: [
+          { name: "Pair New Device", desc: "Put your controller or headphones in pairing mode", status: "Pair" }
+        ]
+      },
+      power: {
+        title: "Restart & Power",
+        sub: "TV power and sleep management.",
+        rows: [
+          { name: "Restart TV", desc: "Safely reboot the system", status: "Reboot" },
+          { name: "Power Off", desc: "Put TV into deep standby", status: "Off" }
+        ]
+      }
+    };
+
+    function selectCategory(cat, el) {
+      document.querySelectorAll('.menu-item').forEach(item => item.classList.remove('active'));
+      el.classList.add('active');
+      const item = data[cat];
+      const panel = document.getElementById('detailPanel');
+      panel.innerHTML = `
+        <div class="detail-title">${item.title}</div>
+        <div class="detail-subtitle">${item.sub}</div>
+        <div class="options-list">
+          ${item.rows.map(r => `
+            <div class="sub-option-row">
+              <div>
+                <div class="opt-name">${r.name}</div>
+                <div class="opt-desc">${r.desc}</div>
+              </div>
+              <div class="opt-action">${r.status}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+  </script>
+</body>
+</html>
