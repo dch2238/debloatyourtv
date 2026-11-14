@@ -474,6 +474,28 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         if (isLibraryAt(position)) return;
         Holder h = (Holder) holder;
+
+        // Dynamically enforce card dimensions based on current tile width/height
+        ViewGroup parent = (ViewGroup) h.itemView.getParent();
+        if (parent != null) {
+            float density = ctx.getResources().getDisplayMetrics().density;
+            int width = parent.getWidth() > 0 ? parent.getWidth() : parent.getMeasuredWidth();
+            int inner = width - parent.getPaddingLeft() - parent.getPaddingRight();
+            int w = tileWidthPx(inner, parent.getHeight(), dockSize, rowsBelowDock, dockTitle, dockRow, density);
+            int height = tileHeightPx(w);
+            ViewGroup.LayoutParams cardLp = h.card.getLayoutParams();
+            if (cardLp.width != w || cardLp.height != height) {
+                cardLp.width = w;
+                cardLp.height = height;
+                h.card.setLayoutParams(cardLp);
+
+                ViewGroup.MarginLayoutParams nameLp = (ViewGroup.MarginLayoutParams) h.name.getLayoutParams();
+                nameLp.width = w;
+                nameLp.topMargin = height + Math.round((dockRow ? 7 : 4) * density);
+                h.name.setLayoutParams(nameLp);
+            }
+        }
+
         Entry e = items.get(position);
         if (e.kind == Entry.EMPTY) {
             // A free dock slot keeps its place in the row and the band, but shows nothing and takes no focus.

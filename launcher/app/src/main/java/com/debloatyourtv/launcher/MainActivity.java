@@ -4202,10 +4202,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         boolean currentlyOn = sp.getBoolean(Config.CRICKET_PILL_KEY, true);
         boolean newState = !currentlyOn;
         sp.edit().putBoolean(Config.CRICKET_PILL_KEY, newState).apply();
-        if (racePanel != null) {
-            racePanel.setVisibility(newState ? View.VISIBLE : View.GONE);
-        }
+        updatePanel();
         refreshSettingsHubStatuses();
+        selectSettingsCategory("cricket");
         Toast.makeText(this, "Cricket pill " + (newState ? "enabled" : "disabled"), Toast.LENGTH_SHORT).show();
     }
 
@@ -4217,7 +4216,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private void applyTileSizeDimensions(String size) {
         if ("compact".equals(size)) {
-            AppAdapter.setDesignTileSize(138f, 78f);
+            AppAdapter.setDesignTileSize(130f, 73f);
         } else if ("comfortable".equals(size)) {
             AppAdapter.setDesignTileSize(180f, 101f);
         } else {
@@ -4232,6 +4231,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         applyTileSizeDimensions(choice);
         refreshSettingsHubStatuses();
         selectSettingsCategory("tilesize");
+        if (grid != null) {
+            grid.getRecycledViewPool().clear();
+        }
         reloadApps(false);
         Toast.makeText(this, "Tile size set to " + choice, Toast.LENGTH_SHORT).show();
     }
