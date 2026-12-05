@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/recentsPanel"
+    android:layout_width="320dp"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/glass_panel"
+    android:padding="8dp"
+    android:elevation="16dp">
+
+    <TextView
+        android:id="@+id/recentsHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="6dp"
+        android:text="Continue Watching"
+        android:textColor="#A0FFFFFF"
+        android:textSize="12sp"
+        android:fontFamily="@string/font_medium"
+        android:letterSpacing="0.12"
+        android:textAllCaps="true" />
+
+    <LinearLayout
+        android:id="@+id/recentsRows"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+</LinearLayout>
